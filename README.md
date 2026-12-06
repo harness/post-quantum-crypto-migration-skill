@@ -244,6 +244,7 @@ skills/pqc-migration-skill/
 install.sh                   # Clean installation into a selected skills root
 package.sh                   # Build and verify the portable ZIP
 LICENSE                      # Apache License 2.0
+NOTICE.md                    # Harness copyright and third-party-code notice
 SECURITY.md                  # Responsible vulnerability reporting
 ```
 
@@ -268,6 +269,12 @@ unzip -t /tmp/pqc-migration-skill.zip
 The default package destination is `dist/pqc-migration-skill.zip`.
 
 Push and pull-request changes are checked by **Build and test**. Contributions should preserve the assessment-only boundary, evidence gates, secret-handling rules, schema compatibility, and existing test conventions.
+
+## Contributing
+
+Open an issue or submit a focused pull request. Preserve the assessment-only boundary, evidence gates, secret-handling rules, schema compatibility, and existing test conventions. Run the development checks above before submitting.
+
+Contributions require acceptance of the [Harness Contributor License Agreement (CLA)](https://github.com/harness/github-actions/blob/main/CONTRIBUTOR_LICENSE_AGREEMENT.md). Review the agreement and complete the CLA check on your pull request. Contributions are licensed under the [Apache License 2.0](LICENSE).
 
 ## Research and limitations
 
