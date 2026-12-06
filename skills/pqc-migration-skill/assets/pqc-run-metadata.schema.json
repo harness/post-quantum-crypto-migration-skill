@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pqc:run-metadata:1.0.0",
+  "title": "PQC audit run metadata and provenance",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "mode", "interaction", "state", "scope", "source_root", "run_folder", "started_at", "completed_at", "observations", "assumptions", "access_provided", "prior_runs"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "run_id": { "type": "string", "pattern": "^run-(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2})$" },
+    "mode": { "enum": ["assessment-only", "standard"] },
+    "interaction": { "enum": ["guided", "uninterrupted", "non_interactive"] },
+    "state": { "enum": ["running", "verified", "partial", "failed", "errored", "cancelled"] },
+    "scope": { "type": "string", "minLength": 1 },
+    "source_root": { "type": "string", "minLength": 1 },
+    "run_folder": { "type": "string", "minLength": 1, "description": "Absolute path to the external run directory; never inside source_root or any target repository." },
+    "started_at": { "type": "string", "format": "date-time" },
+    "completed_at": { "type": ["string", "null"], "format": "date-time" },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "path", "state", "count"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "path": { "type": "string", "minLength": 1 },
+          "state": { "enum": ["verified", "partial", "failed", "errored", "skipped"] },
+          "count": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "assumptions": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "access_provided": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "scope", "permissions"],
+        "properties": {
+          "type": { "type": "string", "minLength": 1 },
+          "scope": { "type": "string", "minLength": 1 },
+          "permissions": { "type": "array", "items": { "enum": ["read", "write", "probe", "branch_pr", "merge", "deploy"] }, "uniqueItems": true }
+        }
+      }
+    },
+    "prior_runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "path", "state", "used_for"],
+        "properties": {
+          "run_id": { "type": "string", "minLength": 1 },
+          "path": { "type": "string", "minLength": 1 },
+          "state": { "enum": ["verified", "partial", "failed", "errored", "cancelled"] },
+          "used_for": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "repository_acquisition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environment", "method", "source", "revision"],
+      "properties": {
+        "environment": { "enum": ["laptop", "worker", "unknown"] },
+        "method": { "enum": ["local_checkout", "local_directory", "existing_worker_checkout", "connector", "scm", "public_archive", "unavailable"] },
+        "source": { "type": "string", "minLength": 1 },
+        "revision": { "type": ["string", "null"], "minLength": 1 }
+      }
+    },
+    "limitations": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+  }
+}

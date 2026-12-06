@@ -1,0 +1,481 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pqc:finding:1.0.0",
+  "title": "Individually tracked post-quantum cryptography finding",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "discovery_tracking_id",
+    "reference_id",
+    "display_name",
+    "title",
+    "status",
+    "confidence",
+    "created_at",
+    "updated_at",
+    "asset",
+    "cryptography",
+    "evidence",
+    "history"
+  ],
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "enum": ["assessed", "ready", "deferred", "in_progress", "implemented", "verified", "migrated"] } }, "required": ["status"] },
+      "then": { "required": ["analysis"], "properties": { "analysis": { "required": ["severity", "work_item", "measurements"] } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "deferred" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "analysis": {
+            "required": ["disposition", "deferral"],
+            "properties": { "disposition": { "const": "deferred" } }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "enum": ["ready", "in_progress", "implemented", "verified", "migrated"] } }, "required": ["status"] },
+      "then": {
+        "required": ["plan"],
+        "properties": {
+          "analysis": {
+            "required": ["disposition", "blockers"],
+            "properties": {
+              "disposition": { "const": "migrate_now" },
+              "blockers": { "maxItems": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "required": ["analysis"], "properties": { "analysis": { "required": ["disposition"], "properties": { "disposition": { "const": "deferred" } } } } },
+      "then": { "properties": { "analysis": { "required": ["deferral"] } } }
+    },
+    {
+      "if": { "required": ["analysis"], "properties": { "analysis": { "required": ["disposition"], "properties": { "disposition": { "const": "migrate_now" } } } } },
+      "then": { "properties": { "analysis": { "not": { "required": ["deferral"] } } } }
+    },
+    {
+      "if": { "properties": { "status": { "enum": ["implemented", "verified", "migrated"] } }, "required": ["status"] },
+      "then": {
+        "required": ["change_prs"],
+        "properties": {
+          "change_prs": {
+            "minItems": 1,
+            "contains": {
+              "required": ["state", "required_for_migration"],
+              "properties": { "state": { "enum": ["open", "merged"] }, "required_for_migration": { "const": true } }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "enum": ["verified", "migrated"] } }, "required": ["status"] },
+      "then": {
+        "required": ["verification"],
+        "properties": {
+          "change_prs": {
+            "contains": {
+              "required": ["state", "required_for_migration"],
+              "properties": { "state": { "const": "merged" }, "required_for_migration": { "const": true } }
+            },
+            "items": {
+              "if": { "properties": { "required_for_migration": { "const": true } }, "required": ["required_for_migration"] },
+              "then": {
+                "required": ["merge_commit", "merged_at"],
+                "properties": { "state": { "const": "merged" } }
+              }
+            }
+          },
+          "verification": {
+            "properties": {
+              "result": { "const": "pass" },
+              "deployments": { "minItems": 1 },
+              "checks": { "items": { "properties": { "result": { "const": "pass" } } } }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "migrated" } }, "required": ["status"] },
+      "then": { "properties": { "verification": { "properties": { "scope_complete": { "const": true } } } } }
+    },
+    {
+      "properties": {
+        "history": {
+          "prefixItems": [{
+            "required": ["event", "to"],
+            "properties": { "event": { "const": "create" }, "to": { "const": "discovered" } }
+          }]
+        }
+      }
+    }
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "id": { "type": "string", "pattern": "^PQC-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+    "discovery_tracking_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._/-]*$", "description": "Required link to the verified discovery-log record validated by an identified agent and applicable domain skill." },
+    "discovery_revision": { "type": "integer", "minimum": 1, "description": "Verified discovery-record revision used for idempotent promotion; required for new findings and optional only for legacy compatibility." },
+    "reference_id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "minLength": 3, "maxLength": 96, "description": "Deterministic human-readable slug derived from asset/location, cryptographic purpose and algorithm; unique within the ledger." },
+    "display_name": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Concise human-readable asset and cryptographic usage label, such as 'pov.qa.harness.io TLS certificate authentication (RSA-2048)'." },
+    "title": { "type": "string", "minLength": 1, "description": "Self-describing asset/endpoint and cryptographic usage/action; never a bare certificate fingerprint, UUID, IP address, or artifact identifier." },
+    "status": {
+      "enum": ["discovered", "assessed", "ready", "deferred", "in_progress", "implemented", "verified", "migrated"]
+    },
+    "confidence": {
+      "enum": ["high", "medium", "low"],
+      "description": "Confidence in the finding's asset identity, cryptographic algorithm/purpose, and actual usage; distinct from recommendation.confidence. New low-confidence candidates remain discovery leads."
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "type", "category", "locations"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "type": {
+          "enum": ["source_code", "dependency", "service", "protocol", "certificate", "key", "data_store", "infrastructure", "other"]
+        },
+        "category": { "enum": ["infrastructure", "identity", "repository", "delivery_pipeline", "data", "external_provider", "other"] },
+        "repository": { "type": "string", "minLength": 1 },
+        "owner": { "type": "string", "minLength": 1 },
+        "vendor": { "type": "string", "minLength": 1 },
+        "environment": { "enum": ["production", "non_production", "production_assumed", "unknown"] },
+        "environment_basis": { "type": "string", "minLength": 1 },
+        "management": { "enum": ["self_managed", "vendor_managed", "hybrid", "unknown"] },
+        "change_authority": { "enum": ["first_party_code", "managed_configuration", "upstream_dependency", "external_provider", "unknown"], "description": "Who has authority to change the algorithm or migration configuration." },
+        "upgradeability": { "enum": ["patchable", "replacement_required", "hardware_bound", "unknown"] },
+        "expected_lifetime": { "type": "string", "minLength": 1, "description": "Observed or inferred asset/data/signing lifetime with the basis recorded in evidence." },
+        "locations": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      }
+    },
+    "cryptography": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "purpose", "quantum_risk", "data_sensitivity", "exposure", "harvest_now_decrypt_later"],
+      "properties": {
+        "algorithm": { "type": "string", "minLength": 1 },
+        "purpose": {
+          "enum": ["key_establishment", "digital_signature", "encryption", "public_key_encryption", "encryption_at_rest", "password_hashing", "integrity", "randomness", "other"]
+        },
+        "protocol": { "type": "string", "minLength": 1 },
+        "library": { "type": "string", "minLength": 1 },
+        "library_version": { "type": "string", "minLength": 1 },
+        "parameter_set": { "type": "string", "minLength": 1 },
+        "standard": { "type": "string", "minLength": 1, "description": "Actual standard/profile for this observed usage, not an assumed target." },
+        "key_size": { "type": "integer", "minimum": 0 },
+        "quantum_risk": { "enum": ["vulnerable", "not_vulnerable", "unknown"], "description": "New findings require verified asset identity, algorithm/purpose, and actual usage. The unknown value is retained for legacy/correction workflows and must not substitute for verification of the usage itself." },
+        "data_sensitivity": { "enum": ["public", "internal", "confidential", "restricted", "unknown"] },
+        "exposure": { "enum": ["internet", "partner", "internal", "offline", "unknown"] },
+        "harvest_now_decrypt_later": { "enum": ["yes", "no", "unknown", "not_applicable"] },
+        "notes": { "type": "string" }
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "actions", "confidence"],
+      "properties": {
+        "summary": { "type": "string", "minLength": 1 },
+        "target": { "type": "string", "minLength": 1, "description": "Proposed standardized target only when evidence supports it; omit when unresolved." },
+        "approach": { "enum": ["enable_hybrid", "add_pq_alongside_classical", "replace_with_pq", "upgrade_dependency", "change_configuration", "vendor_request", "increase_symmetric_strength", "retire", "wait_for_ecosystem", "accept_risk"] },
+        "stopgap": { "type": "string", "minLength": 1, "description": "Temporary risk reduction only; never the PQ/hybrid migration target and never a closed/migrated state." },
+        "actions": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "verification": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "rollback": { "type": "string", "minLength": 1 },
+        "standards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "uri", "status"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "uri": { "type": "string", "pattern": "^https://" },
+              "status": { "enum": ["final", "draft", "selected_for_standardization", "experimental", "proprietary", "unknown"] }
+            }
+          },
+          "uniqueItems": true
+        },
+        "confidence": { "enum": ["high", "medium", "low"] }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["priority", "rationale", "disposition", "depends_on", "blockers"],
+      "properties": {
+        "priority": { "enum": ["P0", "P1", "P2", "P3", "P4"] },
+        "rationale": { "type": "string", "minLength": 1 },
+        "severity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["band", "base_band", "default_enabled", "raised_by_blast_radius", "adjusted_by_threat_profile", "rationale"],
+          "properties": {
+            "band": { "enum": ["critical", "high", "medium", "low", "informational"] },
+            "base_band": { "enum": ["critical", "high", "medium", "low", "informational"] },
+            "default_enabled": { "type": ["boolean", "null"] },
+            "raised_by_blast_radius": { "type": "boolean" },
+            "adjusted_by_threat_profile": { "type": "boolean" },
+            "rationale": { "type": "string", "minLength": 1 }
+          }
+        },
+        "work_item": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "title", "prerequisites"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^WI-[0-9]{3,}$" },
+            "title": { "type": "string", "minLength": 1 },
+            "prerequisites": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+          }
+        },
+        "measurements": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["observed_deployments", "default_enabled_deployments", "runtime_verified_deployments", "dependent_systems", "confidentiality_years", "signature_trust_years", "public_key_bytes", "signature_or_ciphertext_bytes"],
+          "properties": {
+            "observed_deployments": { "type": ["integer", "null"], "minimum": 0 },
+            "default_enabled_deployments": { "type": ["integer", "null"], "minimum": 0 },
+            "runtime_verified_deployments": { "type": ["integer", "null"], "minimum": 0 },
+            "dependent_systems": { "type": ["integer", "null"], "minimum": 0 },
+            "confidentiality_years": { "type": ["number", "null"], "minimum": 0 },
+            "signature_trust_years": { "type": ["number", "null"], "minimum": 0 },
+            "public_key_bytes": { "type": ["integer", "null"], "minimum": 0 },
+            "signature_or_ciphertext_bytes": { "type": ["integer", "null"], "minimum": 0 }
+          }
+        },
+        "disposition": { "enum": ["migrate_now", "deferred"] },
+        "depends_on": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^PQC-" },
+          "uniqueItems": true
+        },
+        "blockers": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "trust_impact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["scope", "rationale"],
+          "properties": {
+            "scope": { "enum": ["local", "shared", "organization_wide", "unknown"] },
+            "affected_dependents": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+            "unaffected_isolates": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+            "rationale": { "type": "string", "minLength": 1 }
+          }
+        },
+        "deferral": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reason", "review_after", "unblock_conditions"],
+          "properties": {
+            "reason": { "type": "string", "minLength": 1 },
+            "review_after": { "type": "string", "format": "date" },
+            "unblock_conditions": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            }
+          }
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["owner", "target", "steps", "acceptance_criteria", "rollback", "environments"],
+      "properties": {
+        "owner": { "type": "string", "minLength": 1 },
+        "target": { "type": "string", "minLength": 1 },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "acceptance_criteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "rollback": { "type": "string", "minLength": 1 },
+        "environments": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      }
+    },
+    "change_prs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "repository", "state", "required_for_migration"],
+        "properties": {
+          "url": { "type": "string", "pattern": "^https://" },
+          "repository": { "type": "string", "minLength": 1 },
+          "number": { "type": "integer", "minimum": 1 },
+          "state": { "enum": ["open", "closed", "merged"] },
+          "base_branch": { "type": "string", "minLength": 1 },
+          "head_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "Exact PR head observed at last_checked_at or immediately before merge." },
+          "base_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "Exact target-base revision observed with head_sha." },
+          "reviewed_head_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "Exact head covered by review_status=approved." },
+          "checks_head_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "Exact head covered by check_status=pass." },
+          "required_for_migration": { "type": "boolean", "description": "False only for a superseded or otherwise non-required PR, supported by explicit evidence." },
+          "merge_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+          "merged_at": { "type": "string", "format": "date-time" },
+          "last_checked_at": { "type": "string", "format": "date-time" },
+          "check_status": { "enum": ["pending", "pass", "fail", "unknown"] },
+          "review_status": { "enum": ["pending", "approved", "changes_requested", "unknown"] }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "state": { "const": "merged" } }, "required": ["state"] },
+            "then": { "required": ["merge_commit", "merged_at"] }
+          },
+          {
+            "if": { "properties": { "required_for_migration": { "const": false } }, "required": ["required_for_migration"] },
+            "then": { "properties": { "state": { "const": "closed" } } }
+          }
+        ]
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verified_at", "result", "scope_complete", "deployments", "checks", "evidence_ids"],
+      "properties": {
+        "verified_at": { "type": "string", "format": "date-time" },
+        "result": { "enum": ["pass", "fail", "inconclusive"] },
+        "scope_complete": { "type": "boolean", "description": "True only when every planned environment and every merged change PR is deployed and all acceptance criteria are verified." },
+        "deployments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["repository", "environment", "deployed_revision", "included_merge_commits", "evidence_ids"],
+            "properties": {
+              "repository": { "type": "string", "minLength": 1 },
+              "environment": { "type": "string", "minLength": 1 },
+              "deployed_revision": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+              "included_merge_commits": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+                "uniqueItems": true
+              },
+              "evidence_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "pattern": "^EV-" },
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "result", "evidence_ids"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "result": { "enum": ["pass", "fail", "inconclusive"] },
+              "evidence_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "pattern": "^EV-" },
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "evidence_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^EV-" },
+          "uniqueItems": true
+        },
+        "residual_risk": { "type": "string" }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "captured_at", "source", "summary", "result"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^EV-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+          "type": { "enum": ["observation", "analysis", "test", "build", "pull_request", "deployment", "approval", "blocker", "other"] },
+          "verification": { "enum": ["runtime_observation", "source_review", "configuration_review", "provider_documentation", "external_attestation", "derived_analysis"], "description": "The evidence's verification basis; it does not upgrade a configuration or document claim into runtime proof." },
+          "captured_at": { "type": "string", "format": "date-time" },
+          "source": { "type": "string", "minLength": 1 },
+          "uri": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string", "minLength": 1 },
+          "result": { "enum": ["pass", "fail", "observed", "inconclusive"] },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "sha256"],
+              "properties": {
+                "path": { "type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+" },
+                "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+              }
+            }
+          }
+        },
+        "anyOf": [{ "required": ["uri"] }, { "required": ["artifacts"] }],
+        "not": { "required": ["artifacts"], "properties": { "artifacts": { "maxItems": 0 } } }
+      }
+    },
+    "history": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event", "at", "actor", "to", "reason", "evidence_ids"],
+        "properties": {
+          "event": { "enum": ["create", "update", "transition"] },
+          "at": { "type": "string", "format": "date-time" },
+          "actor": { "type": "string", "minLength": 1 },
+          "from": { "enum": ["discovered", "assessed", "ready", "deferred", "in_progress", "implemented", "verified", "migrated"] },
+          "to": { "enum": ["discovered", "assessed", "ready", "deferred", "in_progress", "implemented", "verified", "migrated"] },
+          "reason": { "type": "string", "minLength": 1 },
+          "changed_fields": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+          "evidence_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^EV-" },
+            "uniqueItems": true
+          },
+          "pr_url": { "type": "string", "pattern": "^https://" }
+        }
+      }
+    }
+  }
+}

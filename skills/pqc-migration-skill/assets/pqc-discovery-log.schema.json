@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pqc:discovery-log:1.0.0",
+  "title": "Verified discovery and follow-up log, not PQC findings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "captured_at", "scope", "records"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "captured_at": { "type": "string", "format": "date-time" },
+    "scope": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string", "minLength": 1 },
+    "limitations": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tracking_id", "subject_type", "estate_area", "name", "status", "agent_id", "revision", "updated_at", "lease", "prior_status", "validation", "evidence_starting_points", "open_questions"],
+        "properties": {
+          "tracking_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._/-]*$" },
+          "subject_type": { "enum": ["repository", "runtime_system", "external_provider", "dependency", "endpoint", "source", "other"] },
+          "estate_area": { "enum": ["product", "delivery_pipeline", "runtime_infrastructure", "workforce_platforms", "external_providers", "other"] },
+          "name": { "type": "string", "minLength": 1 },
+          "reference_id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "minLength": 3, "maxLength": 96 },
+          "description": { "type": "string" },
+          "status": { "enum": ["queued", "planned", "in_progress", "inspecting", "verified", "partially_verified", "blocked", "failed", "errored", "deferred", "excluded", "not_applicable", "unverified"] },
+          "agent_id": { "type": ["string", "null"], "minLength": 1 },
+          "revision": { "type": "integer", "minimum": 1 },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "lease": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["agent_id", "expires_at", "heartbeat_at", "attempt"],
+            "properties": {
+              "agent_id": { "type": "string", "minLength": 1 },
+              "expires_at": { "type": "string", "format": "date-time" },
+              "heartbeat_at": { "type": "string", "format": "date-time" },
+              "attempt": { "type": "integer", "minimum": 1 }
+            }
+          },
+          "prior_status": { "enum": ["none", "queued", "planned", "in_progress", "inspecting", "verified", "partially_verified", "blocked", "failed", "errored", "deferred", "excluded", "not_applicable", "unverified"] },
+          "validation": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["skill", "agent_id", "validated_at", "result"],
+            "properties": {
+              "skill": { "type": "string", "minLength": 1 },
+              "agent_id": { "type": "string", "minLength": 1 },
+              "validated_at": { "type": "string", "format": "date-time" },
+              "result": { "enum": ["verified", "partial", "failed", "errored"] },
+              "notes": { "type": "string" }
+            }
+          },
+          "provisional_band": { "enum": ["critical", "high", "medium", "low", "informational"] },
+          "default_enabled": { "type": ["boolean", "null"] },
+          "work_item_id": { "type": "string", "pattern": "^WI-[0-9]{3,}$" },
+          "evidence_starting_points": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+          "playbooks": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+          "open_questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["reason", "next_action"],
+              "properties": {
+                "reason": { "type": "string", "minLength": 1 },
+                "next_action": { "type": "string", "minLength": 1 },
+                "owner": { "type": "string", "minLength": 1 },
+                "review_after": { "type": "string", "format": "date" },
+                "evidence_ids": { "type": "array", "items": { "type": "string", "pattern": "^EV-" }, "uniqueItems": true }
+              }
+            }
+          },
+          "related_findings": { "type": "array", "items": { "type": "string", "pattern": "^PQC-" }, "uniqueItems": true },
+          "notes": { "type": "string" }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "status": { "enum": ["verified", "not_applicable"] } }, "required": ["status"] },
+            "then": { "properties": { "open_questions": { "maxItems": 0 }, "agent_id": { "type": "string", "minLength": 1 }, "validation": { "type": "object", "properties": { "result": { "const": "verified" } } } } }
+          },
+          {
+            "if": { "properties": { "status": { "const": "planned" } }, "required": ["status"] },
+            "then": { "properties": { "agent_id": { "type": "null" } } }
+          },
+          {
+            "if": { "properties": { "status": { "const": "in_progress" } }, "required": ["status"] },
+            "then": { "properties": { "agent_id": { "type": "string", "minLength": 1 }, "lease": { "type": "object" } } }
+          },
+          {
+            "if": { "properties": { "status": { "enum": ["planned", "in_progress", "partially_verified", "blocked", "failed", "errored", "deferred", "excluded", "unverified"] } }, "required": ["status"] },
+            "then": { "properties": { "open_questions": { "minItems": 1 } } }
+          }
+        ]
+      }
+    }
+  }
+}

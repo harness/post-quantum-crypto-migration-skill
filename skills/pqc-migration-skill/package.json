@@ -1,0 +1,14 @@
+{
+  "name": "pqc-migration-skill",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Portable, evidence-backed PQC migration guidance and zero-dependency validation helpers",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test scripts/*.test.cjs",
+    "validate": "node scripts/validate-artifacts.cjs skill ."
+  }
+}
