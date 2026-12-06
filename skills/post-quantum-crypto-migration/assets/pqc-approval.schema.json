@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pqc:approval:1.0.0",
+  "title": "Scoped PQC workflow approval",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "approval_id", "tenant_id", "source_run", "finding_ids", "work_item_ids", "actions", "requested_by", "approver", "decision", "decided_at", "expires_at", "conditions", "evidence_ids"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "approval_id": { "type": "string", "pattern": "^APR-[0-9a-f-]{36}$" },
+    "tenant_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._/-]*$" },
+    "source_run": { "type": "string", "pattern": "^run-(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2})$" },
+    "finding_ids": { "type": "array", "items": { "type": "string", "pattern": "^PQC-" }, "uniqueItems": true },
+    "work_item_ids": { "type": "array", "items": { "type": "string", "pattern": "^WI-[0-9]{3,}$" }, "uniqueItems": true },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "enum": ["branch_pr", "merge", "deploy", "production_key_rotation", "rollback", "shared_infrastructure", "vendor_contact", "data_export"] },
+      "uniqueItems": true
+    },
+    "requested_by": {
+      "type": "object", "additionalProperties": false, "required": ["id", "kind"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "kind": { "enum": ["human", "agent", "service"] } }
+    },
+    "approver": {
+      "type": "object", "additionalProperties": false, "required": ["id", "kind"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "kind": { "enum": ["human", "agent", "service"] } }
+    },
+    "decision": { "enum": ["approved", "rejected"] },
+    "decided_at": { "type": "string", "format": "date-time" },
+    "expires_at": { "type": ["string", "null"], "format": "date-time" },
+    "conditions": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "evidence_ids": { "type": "array", "items": { "type": "string", "pattern": "^EV-" }, "uniqueItems": true }
+  }
+}

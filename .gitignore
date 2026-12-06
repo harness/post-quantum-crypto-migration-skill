@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Generated packages, local installations and test output
+dist/
+/.agents/skills/pqc-migration-skill/
+/.agents/skills/post-quantum-crypto-migration/
+coverage/
+
+# Logs
+*.log
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Editor settings
+.idea/
+.vscode/
+
+# macOS files
+.DS_Store
+
+# Cryptographic bom
+cbom.json
+
+# Runs
+runs/
+
