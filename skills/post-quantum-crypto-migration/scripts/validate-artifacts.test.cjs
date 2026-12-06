@@ -311,6 +311,40 @@ test('PQC findings stay migration-only while CBOM admits the complete crypto inv
   assert.match(analysis, /CBOM separately includes every verified cryptographic asset, including assets without PQC findings/);
 });
 
+test('phase documents never instruct committing audit artifacts or opening an evidence PR', () => {
+  const skillDir = path.resolve(__dirname, '..');
+  const files = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { if (entry.name !== 'node_modules' && entry.name !== 'scripts') walk(full); } else if (entry.name.endsWith('.md')) files.push(full);
+    }
+  };
+  walk(skillDir);
+  assert.ok(files.length > 10);
+  const artifact = /\b(?:inventor(?:y|ies)|reports?|evidence|findings?|ledger|CBOMs?)\b/i;
+  const negation = /\b(?:never|not|no|without|outside|external|fix-only|only remediation|remain)\b/i;
+  const offenders = [];
+  for (const file of files) {
+    fs.readFileSync(file, 'utf8').split('\n').forEach((line, index) => {
+      for (const sentence of line.split(/(?<=[.;])\s+/)) {
+        if (/^\s*(?:\||\{|")/.test(sentence)) continue;
+        if (artifact.test(sentence) && /(?:non-default branch|reviewed PR|by PR\b|submit them)/i.test(sentence) && !negation.test(sentence)) offenders.push(`${path.relative(skillDir, file)}:${index + 1}: ${sentence.slice(0, 120)}`);
+      }
+    });
+  }
+  assert.deepEqual(offenders, []);
+  const discovery = fs.readFileSync(path.join(skillDir, 'references/discovery.md'), 'utf8');
+  const tls = fs.readFileSync(path.join(skillDir, 'references/tls-discovery.md'), 'utf8');
+  const orchestrator = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
+  const analysis = fs.readFileSync(path.join(skillDir, 'references/analysis.md'), 'utf8');
+  assert.match(discovery, /Keep evidence and ledger edits in the external run directory; never commit them to a target repository or open an evidence\/ledger PR/);
+  assert.match(tls, /Keep endpoint inventories, reports, evidence, findings, and ledger changes in the external run directory; never commit them to a target repository or open an evidence\/ledger PR/);
+  assert.match(analysis, /Standard mode opens no analysis, evidence or ledger PR/);
+  assert.doesNotMatch(orchestrator, /Monitor every owned planning, evidence, ledger/);
+  assert.match(orchestrator, /Local tracking findings, evidence, plans, reports and CBOM remain outside the repository and are never committed/);
+});
+
 test('workflow manifest reconciles distributed shard totals', () => {
   const file = path.join(fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pqc-workflow-')), 'workflow-manifest.json');
   const manifest = {

@@ -27,7 +27,7 @@ Passive public registration/CT/BGP metadata is evidence collection only. ASN own
 - Infer organization/root-domain and network scope from authoritative inventories and supplied context. Confirm ownership or existing authorization before each connection. Do not expand into acquired brands, redirects, CNAME targets, cloud providers, or third-party domains merely because discovered; skip unconfirmed infrastructure and record the coverage gap without interrupting the rest of discovery.
 - Do not brute-force subdomains, request zone transfers, exploit vulnerabilities, test credentials, or scan at high rate unless separately authorized. Use conservative concurrency and timeouts and respect network restrictions.
 - Follow `../assets/secret-handling.md`: never capture private keys, session secrets, plaintext application data or unredacted sensitive payloads, and never write raw OpenSSL/TLS/session logs. Stream parse output before any write and retain only TLS metadata, public certificates and sanitized errors. If sanitized streaming is unavailable, do not use that integration.
-- Put endpoint inventories, reports, evidence, findings, and ledger changes on a non-default branch and deliver by reviewed PR.
+- Keep endpoint inventories, reports, evidence, findings, and ledger changes in the external run directory; never commit them to a target repository or open an evidence/ledger PR. Only fix-only remediation PRs (`Mode: standard`) are allowed.
 
 ## Passive subdomain reconnaissance
 

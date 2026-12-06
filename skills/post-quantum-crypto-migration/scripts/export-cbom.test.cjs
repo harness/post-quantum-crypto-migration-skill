@@ -173,6 +173,48 @@ test('CBOM export merges additional cryptographic inventory independently of PQC
   } finally { fs.rmSync(bundle.root, { recursive: true, force: true }); }
 });
 
+test('CBOM generated inventory bom-refs survive redaction, stay unique and resolve', () => {
+  const bundle = createBundle();
+  try {
+    const script = path.join(__dirname, 'export-cbom.cjs');
+    const output = path.join(bundle.root, 'refs-cbom.json');
+    const asset = (name, extra = {}) => ({ type: 'cryptographic-asset', name, cryptoProperties: { assetType: 'algorithm', algorithmProperties: { primitive: 'kem' } }, ...extra });
+    const longId = 'inventory-asset-identifier-that-is-long-enough-to-look-like-a-token';
+    const run = components => {
+      const inventory = path.join(bundle.root, 'refs-inventory.json');
+      fs.writeFileSync(inventory, JSON.stringify(components));
+      return spawnSync(process.execPath, [script, bundle.findingsDir, '--artifact-root', bundle.root, '--out', output, '--inventory', inventory], { encoding: 'utf8' });
+    };
+
+    const result = run([asset('Inventory asset A'), asset('Inventory asset B'), asset('Inventory asset C', { id: longId }), asset('Inventory asset D', { id: longId + '-2' })]);
+    assert.equal(result.status, 0, result.stderr);
+    const bom = JSON.parse(fs.readFileSync(output, 'utf8'));
+    const generated = bom.components.filter(component => component.name.startsWith('Inventory asset'));
+    assert.equal(generated.length, 4);
+    for (const component of generated) {
+      assert.match(component['bom-ref'], /^urn:pqc:inventory:[0-9A-Za-z%._-]+$/);
+      assert.ok(!component['bom-ref'].includes('REDACTED'), component['bom-ref']);
+    }
+    for (const name of ['Inventory asset A', 'Inventory asset B']) assert.match(generated.find(component => component.name === name)['bom-ref'], /^urn:pqc:inventory:[0-9a-f]{64}$/);
+    const references = bom.components.map(component => component['bom-ref']);
+    assert.equal(new Set(references).size, references.length, 'bom-refs must be unique');
+    const known = new Set(references);
+    for (const dependency of bom.dependencies || []) {
+      assert.ok(known.has(dependency.ref), `dependency ref ${dependency.ref} does not resolve`);
+      for (const target of dependency.dependsOn || []) assert.ok(known.has(target), `dependsOn ${target} does not resolve`);
+    }
+
+    // User-supplied values remain redacted, and refs that collide after redaction are rejected.
+    const secret = run([asset('Secret holder', { id: 'secret-holder', properties: [{ name: 'api_key', value: 'do-not-output' }] })]);
+    assert.equal(secret.status, 0, secret.stderr);
+    assert.ok(!fs.readFileSync(output, 'utf8').includes('do-not-output'));
+    const token = value => 'urn:pqc:custom:' + value.repeat(50);
+    const collision = run([asset('One', { 'bom-ref': token('a') }), asset('Two', { 'bom-ref': token('b') })]);
+    assert.notEqual(collision.status, 0);
+    assert.match(collision.stderr, /Duplicate CBOM bom-ref/);
+  } finally { fs.rmSync(bundle.root, { recursive: true, force: true }); }
+});
+
 test('CBOM export requires explicit approval for an empty findings ledger', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-cbom-empty-'));
   try {

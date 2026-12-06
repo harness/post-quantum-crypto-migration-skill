@@ -236,10 +236,19 @@ try {
       if (inputComponent.type !== 'cryptographic-asset') throw new Error(`Inventory component ${index} must have type=cryptographic-asset`);
       if (typeof inputComponent.name !== 'string' || !inputComponent.name.trim()) throw new Error(`Inventory component ${index} requires a nonempty name`);
       if (!inputComponent.cryptoProperties || typeof inputComponent.cryptoProperties.assetType !== 'string' || !inputComponent.cryptoProperties.assetType) throw new Error(`Inventory component ${index} requires cryptoProperties.assetType`);
-      const reference = inputComponent['bom-ref'] || (inputComponent.id ? `urn:pqc:inventory:${encodeURIComponent(String(inputComponent.id))}` : `urn:pqc:inventory:${crypto.createHash('sha256').update(JSON.stringify(inputComponent)).digest('hex')}`);
+      // Redact user-supplied values first, then derive and check the final bom-ref. A generated
+      // ref is not a secret: assigning it after redaction keeps the hash from becoming [REDACTED].
+      const redacted = redactValue(inputComponent);
+      let reference = redacted['bom-ref'];
+      if (!reference) {
+        const idReference = inputComponent.id ? `urn:pqc:inventory:${encodeURIComponent(String(inputComponent.id))}` : '';
+        reference = idReference && redactString(idReference) === idReference
+          ? idReference
+          : `urn:pqc:inventory:${crypto.createHash('sha256').update(JSON.stringify(redacted)).digest('hex')}`;
+      }
       if (references.has(reference)) throw new Error(`Duplicate CBOM bom-ref: ${reference}`);
       references.add(reference);
-      components.push(redactValue({ ...inputComponent, 'bom-ref': reference }));
+      components.push({ ...redacted, 'bom-ref': reference });
     }
   }
   for (const component of components) {
