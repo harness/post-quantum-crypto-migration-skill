@@ -239,6 +239,7 @@ try {
       if (!inputComponent.cryptoProperties || typeof inputComponent.cryptoProperties.assetType !== 'string' || !inputComponent.cryptoProperties.assetType) throw new Error(`Inventory component ${index} requires cryptoProperties.assetType`);
       // Redact user-supplied values first, then derive and check the final bom-ref. A generated
       // ref is not a secret: assigning it after redaction keeps the hash from becoming [REDACTED].
+      if (inputComponent['bom-ref'] && typeof inputComponent['bom-ref'] !== 'string') throw new Error(`Inventory component ${index} bom-ref must be a string`);
       const redacted = redactValue(inputComponent);
       let reference = redacted['bom-ref'];
       if (!reference) {
@@ -246,11 +247,16 @@ try {
         const idReference = id && redactString(id) === id ? `urn:pqc:inventory:${encodeURIComponent(id)}` : '';
         const digest = value => `urn:pqc:inventory:${crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex')}`;
         reference = idReference || digest(redacted);
-        // Components that differ only in redacted values hash alike; disambiguate them by position.
-        // Byte-identical components keep the same ref so they are still rejected as duplicates.
-        const raw = JSON.stringify(inputComponent);
-        if (!idReference && inventoryRaw.has(reference) && inventoryRaw.get(reference) !== raw) reference = digest([index, redacted]);
-        inventoryRaw.set(reference, raw);
+        if (!idReference) {
+          // Components that differ only in redacted values hash alike; disambiguate them by position.
+          // A byte-identical repeat of any earlier member of the group is a duplicate and is rejected.
+          const raw = JSON.stringify(inputComponent);
+          const seen = inventoryRaw.get(reference) || new Set();
+          if (seen.has(raw)) throw new Error(`Duplicate CBOM bom-ref in inventory component ${index}: ${reference}`);
+          if (seen.size) reference = digest([index, redacted]);
+          seen.add(raw);
+          inventoryRaw.set(digest(redacted), seen);
+        }
       }
       if (references.has(reference)) throw new Error(`Duplicate CBOM bom-ref in inventory component ${index}: ${reference}`);
       references.add(reference);

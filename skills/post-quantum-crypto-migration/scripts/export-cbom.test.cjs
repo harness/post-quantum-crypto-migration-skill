@@ -209,6 +209,8 @@ test('CBOM generated inventory bom-refs survive redaction, stay unique and resol
     assert.equal(new Set(differingRefs).size, 2);
     assert.ok(differingRefs.every(ref => /^urn:pqc:inventory:[0-9a-f]{64}$/.test(ref)), differingRefs.join());
     assert.notEqual(run([fingerprint('a'), fingerprint('a')]).status, 0, 'byte-identical components are duplicates');
+    assert.notEqual(run([fingerprint('a'), fingerprint('b'), fingerprint('b')]).status, 0, 'a later byte-identical repeat is still a duplicate');
+    assert.notEqual(run([asset('Bad ref', { 'bom-ref': { a: 1 } })]).status, 0, 'non-string bom-ref is rejected');
 
     // An id that redaction would alter must not leak through the encoded bom-ref.
     const leaky = run([asset('Leaky id', { id: 'token=s3cr3tvalue' })]);
