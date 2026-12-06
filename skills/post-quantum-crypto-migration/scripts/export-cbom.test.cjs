@@ -198,11 +198,22 @@ test('CBOM generated inventory bom-refs survive redaction, stay unique and resol
     for (const name of ['Inventory asset A', 'Inventory asset B']) assert.match(generated.find(component => component.name === name)['bom-ref'], /^urn:pqc:inventory:[0-9a-f]{64}$/);
     const references = bom.components.map(component => component['bom-ref']);
     assert.equal(new Set(references).size, references.length, 'bom-refs must be unique');
-    const known = new Set(references);
-    for (const dependency of bom.dependencies || []) {
-      assert.ok(known.has(dependency.ref), `dependency ref ${dependency.ref} does not resolve`);
-      for (const target of dependency.dependsOn || []) assert.ok(known.has(target), `dependsOn ${target} does not resolve`);
-    }
+    assert.equal(bom.dependencies, undefined, 'export emits no dependency graph, so every ref is a component bom-ref');
+
+    // Components that differ only in values redaction removes must still get distinct refs.
+    const hex = char => char.repeat(64);
+    const fingerprint = char => asset('TLS leaf certificate', { properties: [{ name: 'pqc:fingerprint', value: hex(char) }] });
+    const differing = run([fingerprint('a'), fingerprint('b')]);
+    assert.equal(differing.status, 0, differing.stderr);
+    const differingRefs = JSON.parse(fs.readFileSync(output, 'utf8')).components.filter(component => component.name === 'TLS leaf certificate').map(component => component['bom-ref']);
+    assert.equal(new Set(differingRefs).size, 2);
+    assert.ok(differingRefs.every(ref => /^urn:pqc:inventory:[0-9a-f]{64}$/.test(ref)), differingRefs.join());
+    assert.notEqual(run([fingerprint('a'), fingerprint('a')]).status, 0, 'byte-identical components are duplicates');
+
+    // An id that redaction would alter must not leak through the encoded bom-ref.
+    const leaky = run([asset('Leaky id', { id: 'token=s3cr3tvalue' })]);
+    assert.equal(leaky.status, 0, leaky.stderr);
+    assert.ok(!fs.readFileSync(output, 'utf8').includes('s3cr3tvalue'));
 
     // User-supplied values remain redacted, and refs that collide after redaction are rejected.
     const secret = run([asset('Secret holder', { id: 'secret-holder', properties: [{ name: 'api_key', value: 'do-not-output' }] })]);

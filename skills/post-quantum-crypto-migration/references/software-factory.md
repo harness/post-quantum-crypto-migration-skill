@@ -25,7 +25,7 @@ Use the category mapping in `discovery.md` to schedule only these factory lanes.
 ## Convert the roadmap into runs
 
 1. **Inventory and assess:** start in assessment-only with complete scoped factory discovery and analysis. Produce proposed findings, validation queue, ownership/coverage matrix, prioritized work items, CBOM and `REPORT.md`. Include certificate chains, long-lived confidentiality/trust and supported hybrid opportunities without implementing them.
-2. **Plan and implement:** after a separate explicit standard-mode request, create reviewed plans and implementation PRs for eligible findings. Include verifier-first sequencing, controlled hybrid introduction, key wrapping, revocation/rollback, degraded-network testing and recovery exercises.
+2. **Plan and implement:** after a separate explicit standard-mode request, create reviewed external plans and fix-only implementation PRs for eligible findings. Include verifier-first sequencing, controlled hybrid introduction, key wrapping, revocation/rollback, degraded-network testing and recovery exercises.
 3. **Verify deployed changes:** monitor every owned PR and continue eligible findings while provider or peer blockers remain. Verify each deployed revision and connection/environment independently; retire classical roots/fallback or old wrapping keys only after all required verifiers, readers, backups and rollback paths are covered.
 4. **Continue factory readiness:** reconcile changing repositories, dependencies, build/release paths, peers, standards, module validation and provider support. Track new research without claiming an algorithm is broken from a headline; require current authoritative evidence and reassess affected records.
 

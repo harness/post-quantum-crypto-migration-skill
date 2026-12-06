@@ -231,6 +231,7 @@ try {
     const additional = Array.isArray(data) ? data : data.components;
     if (!Array.isArray(additional)) throw new Error('Inventory must be an array or an object containing a components array');
     const references = new Set(components.map(component => component['bom-ref']));
+    const inventoryRaw = new Map();
     for (const [index, inputComponent] of additional.entries()) {
       if (!inputComponent || typeof inputComponent !== 'object' || Array.isArray(inputComponent)) throw new Error(`Inventory component ${index} must be an object`);
       if (inputComponent.type !== 'cryptographic-asset') throw new Error(`Inventory component ${index} must have type=cryptographic-asset`);
@@ -241,12 +242,17 @@ try {
       const redacted = redactValue(inputComponent);
       let reference = redacted['bom-ref'];
       if (!reference) {
-        const idReference = inputComponent.id ? `urn:pqc:inventory:${encodeURIComponent(String(inputComponent.id))}` : '';
-        reference = idReference && redactString(idReference) === idReference
-          ? idReference
-          : `urn:pqc:inventory:${crypto.createHash('sha256').update(JSON.stringify(redacted)).digest('hex')}`;
+        const id = inputComponent.id ? String(inputComponent.id) : '';
+        const idReference = id && redactString(id) === id ? `urn:pqc:inventory:${encodeURIComponent(id)}` : '';
+        const digest = value => `urn:pqc:inventory:${crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex')}`;
+        reference = idReference || digest(redacted);
+        // Components that differ only in redacted values hash alike; disambiguate them by position.
+        // Byte-identical components keep the same ref so they are still rejected as duplicates.
+        const raw = JSON.stringify(inputComponent);
+        if (!idReference && inventoryRaw.has(reference) && inventoryRaw.get(reference) !== raw) reference = digest([index, redacted]);
+        inventoryRaw.set(reference, raw);
       }
-      if (references.has(reference)) throw new Error(`Duplicate CBOM bom-ref: ${reference}`);
+      if (references.has(reference)) throw new Error(`Duplicate CBOM bom-ref in inventory component ${index}: ${reference}`);
       references.add(reference);
       components.push({ ...redacted, 'bom-ref': reference });
     }
