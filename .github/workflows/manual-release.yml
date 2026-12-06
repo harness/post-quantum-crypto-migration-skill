@@ -1,0 +1,110 @@
+name: Manual release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag (for example, v1.0.0 or v1.0.0-rc.1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Validate release version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Version must look like v1.0.0 or v1.0.0-rc.1" >&2
+            exit 1
+          fi
+
+      - name: Test skill
+        working-directory: skills/post-quantum-crypto-migration
+        run: npm test
+
+      - name: Validate skill package
+        working-directory: skills/post-quantum-crypto-migration
+        run: npm run validate
+
+      - name: Build release archive
+        run: |
+          ./package.sh "$RUNNER_TEMP/post-quantum-crypto-migration.zip"
+          unzip -t "$RUNNER_TEMP/post-quantum-crypto-migration.zip"
+          cd "$RUNNER_TEMP"
+          sha256sum post-quantum-crypto-migration.zip > post-quantum-crypto-migration.zip.sha256
+
+      - name: Upload tested release archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: post-quantum-crypto-migration-${{ inputs.version }}
+          path: |
+            ${{ runner.temp }}/post-quantum-crypto-migration.zip
+            ${{ runner.temp }}/post-quantum-crypto-migration.zip.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: build
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download tested release archive
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: post-quantum-crypto-migration-${{ inputs.version }}
+          path: ${{ runner.temp }}
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists" >&2
+            exit 1
+          fi
+
+          cd "$RUNNER_TEMP"
+          sha256sum -c post-quantum-crypto-migration.zip.sha256
+
+          cat > release-notes.md <<EOF
+          ## PQC Migration Skill $VERSION
+
+          Portable Apache-2.0-licensed skill package containing the orchestrator, playbooks, schemas, templates, and zero-dependency helpers.
+
+          ### Verification
+
+          - \`npm test\`
+          - \`npm run validate\`
+          - ZIP integrity and SHA-256 checksum verification
+          EOF
+
+          gh release create "$VERSION" \
+            post-quantum-crypto-migration.zip \
+            post-quantum-crypto-migration.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "PQC Migration Skill $VERSION" \
+            --notes-file release-notes.md

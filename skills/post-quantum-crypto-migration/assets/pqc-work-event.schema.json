@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pqc:work-event:1.0.0",
+  "title": "Append-only distributed discovery transition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "tracking_id", "shard_id", "sequence", "at", "actor", "from_status", "to_status", "revision", "reason", "evidence_ids"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "tracking_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._/-]*$" },
+    "shard_id": { "type": "string", "pattern": "^shard-[0-9a-f]{4,8}$" },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "at": { "type": "string", "format": "date-time" },
+    "actor": { "type": "string", "minLength": 1 },
+    "from_status": { "enum": ["none", "queued", "planned", "in_progress", "inspecting", "verified", "partially_verified", "blocked", "failed", "errored", "deferred", "excluded", "not_applicable", "unverified"] },
+    "to_status": { "enum": ["queued", "planned", "in_progress", "inspecting", "verified", "partially_verified", "blocked", "failed", "errored", "deferred", "excluded", "not_applicable", "unverified"] },
+    "revision": { "type": "integer", "minimum": 1 },
+    "reason": { "type": "string", "minLength": 1 },
+    "evidence_ids": { "type": "array", "items": { "type": "string", "pattern": "^EV-" }, "uniqueItems": true },
+    "lease_expires_at": { "type": ["string", "null"], "format": "date-time" }
+  }
+}
